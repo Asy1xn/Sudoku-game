@@ -135,7 +135,8 @@ def is_board_valid(board):
 game_state = {
     'current_board': None,
     'original_board': None,
-    'solution': None
+    'solution': None,
+    'error_count': 0
 }
 
 @app.route('/')
@@ -149,7 +150,8 @@ def new_game():
     game_state['original_board'] = copy.deepcopy(puzzle)
     game_state['current_board'] = copy.deepcopy(puzzle)
     game_state['solution'] = copy.deepcopy(solution)
-    return jsonify(board=puzzle)
+    game_state['error_count'] = 0
+    return jsonify(board=puzzle, error_count=0)
 
 @app.route('/api/check-move', methods=['POST'])
 def check_move():
@@ -162,15 +164,16 @@ def check_move():
         return jsonify(valid=False, message="Неверный ввод")
 
     if game_state['original_board'][row][col] != 0:
-        return jsonify(valid=False, message="Клетка уже заполнена")
+        return jsonify(valid=False, message="Клетка уже заполнена", error_count=game_state['error_count'])
 
     game_state['current_board'][row][col] = num
 
     # Проверка по эталонному решению
     if game_state['solution'] and game_state['solution'][row][col] == num:
-        return jsonify(valid=True, message="Правильно")
+        return jsonify(valid=True, message="Правильно", error_count=game_state['error_count'])
 
-    return jsonify(valid=False, message="Неверно, попробуйте ещё")
+    game_state['error_count'] += 1
+    return jsonify(valid=False, message="Неверно, попробуйте ещё", error_count=game_state['error_count'])
 
 @app.route('/api/check-solution', methods=['GET'])
 def check_solution():
@@ -185,7 +188,7 @@ def check_solution():
 
 @app.route('/api/get-board', methods=['GET'])
 def get_board():
-    return jsonify(board=game_state['current_board'])
+    return jsonify(board=game_state['current_board'], error_count=game_state['error_count'])
 
 @app.route('/api/solve', methods=['GET'])
 def solve():
