@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>sudokuasl</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            max-width: 500px;
+            width: min(95vw, 500px);
+        }
+
+        @media (max-width: 600px) {
+            .board {
+                width: 95vw;
+            }
+            .cell {
+                font-size: 1.1em;
+            }
+            .cell input {
+                font-size: 1.1em;
+            }
+            .controls button {
+                padding: 10px 14px;
+                font-size: 0.95em;
+            }
+            h1 {
+                font-size: 1.8em;
+            }
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        
+        .board {
+            border: 3px solid #333;
+            background: white;
+            display: inline-block;
+            margin: 0 auto;
+            width: 100%;
+            aspect-ratio: 1;
+        }
+        
+        .board-wrapper {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+        
+        .row {
+            display: flex;
+            border-bottom: 1px solid #ccc;
+        }
+        
+        .row:nth-child(3n) {
+            border-bottom: 3px solid #333;
+        }
+        
+        .cell {
+            width: calc(100% / 9);
+            aspect-ratio: 1;
+            border-right: 1px solid #ccc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            user-select: none;
+        }
+        
+        .cell:nth-child(3n) {
+            border-right: 3px solid #333;
+        }
+        
+        .cell input {
+            width: 100%;
+            height: 100%;
+            border: none;
+            text-align: center;
+            font-size: 1.5em;
+            font-weight: bold;
+            background: white;
+            cursor: pointer;
+        }
+        
+        .cell input:focus {
+            outline: none;
+            background-color: #fff9e6;
+        }
+        
+        .cell.disabled input {
+            background-color: #e0e0e0;
+            color: #333;
+            cursor: not-allowed;
+        }
+        
+        .cell.selected input {
+            background-color: #b3e5fc;
+        }
+        
+        .cell input:invalid {
+            background-color: #ffcdd2;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            background-color: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        button:hover {
+            background-color: #764ba2;
+        }
+        
+        button:active {
+            transform: scale(0.98);
+        }
+        
+        .message {
+            text-align: center;
+            margin-top: 20px;
+            min-height: 30px;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .message.error {
+            color: #d32f2f;
+        }
+        
+        .message.success {
+            color: #388e3c;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Судоку</h1>
+        <div class="board-wrapper">
+            <div class="board" id="board"></div>
+        </div>
+        <div class="controls">
+            <button onclick="newGame()">Новая игра</button>
+            <button onclick="checkSolution()">Проверить</button>
+            <button onclick="showSolution()">Показать решение</button>
+        </div>
+        <div class="message" id="message"></div>
+    </div>
+
+    <script>
+        const BOARD_SIZE = 9;
+        let board = [];
+        let originalBoard = [];
+
+        async function newGame() {
+            const response = await fetch('/api/new-game');
+            const data = await response.json();
+            board = data.board;
+            originalBoard = JSON.parse(JSON.stringify(board));
+            renderBoard();
+            clearMessage();
+        }
+
+        function renderBoard() {
+            const boardElement = document.getElementById('board');
+            boardElement.innerHTML = '';
+
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                const row = document.createElement('div');
+                row.className = 'row';
+
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    
+                    if (originalBoard[i][j] !== 0) {
+                        cell.classList.add('disabled');
+                    }
+
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.inputMode = 'numeric';
+                    input.maxLength = '1';
+                    input.id = `cell-${i}-${j}`;
+                    
+                    if (board[i][j] !== 0) {
+                        input.value = board[i][j];
+                    }
+
+                    if (originalBoard[i][j] !== 0) {
+                        input.disabled = true;
+                    }
+
+                    input.addEventListener('input', (e) => handleInput(e, i, j));
+                    input.addEventListener('focus', () => {
+                        const allInputs = document.querySelectorAll('input');
+                        allInputs.forEach(inp => inp.parentElement.classList.remove('selected'));
+                        input.parentElement.classList.add('selected');
+                    });
+
+                    cell.appendChild(input);
+                    row.appendChild(cell);
+                }
+
+                boardElement.appendChild(row);
+            }
+        }
+
+        async function handleInput(event, row, col) {
+            const value = event.target.value;
+
+            if (value === '') {
+                board[row][col] = 0;
+                event.target.style.backgroundColor = 'white';
+                return;
+            }
+
+            if (!/^[1-9]$/.test(value)) {
+                event.target.value = '';
+                return;
+            }
+
+            const num = parseInt(value);
+            
+            const response = await fetch('/api/check-move', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    row: row,
+                    col: col,
+                    num: num
+                })
+            });
+
+            const data = await response.json();
+
+            board[row][col] = num;
+            if (data.valid) {
+                event.target.style.backgroundColor = '#dfffd8';
+                showMessage('Ход принят.', 'success');
+            } else {
+                event.target.style.backgroundColor = '#ffcdd2';
+                showMessage(data.message + ' Можете изменить.', 'error');
+            }
+        }
+
+        async function checkSolution() {
+            const response = await fetch('/api/check-solution');
+            const data = await response.json();
+
+            if (data.solved) {
+                showMessage('Поздравляем! Вы решили Судоку!', 'success');
+            } else {
+                showMessage('Головоломка еще не решена.', 'error');
+            }
+        }
+
+        async function showSolution() {
+            const response = await fetch('/api/solve');
+            const data = await response.json();
+
+            if (response.ok && data.solution) {
+                board = data.solution;
+                originalBoard = JSON.parse(JSON.stringify(board));
+                renderBoard();
+                showMessage('Решение показано.', 'success');
+            } else {
+                showMessage(data.error || 'Не удалось получить решение.', 'error');
+            }
+        }
+
+        function showMessage(msg, type = '') {
+            const messageElement = document.getElementById('message');
+            messageElement.textContent = msg;
+            messageElement.className = 'message ' + type;
+        }
+
+        function clearMessage() {
+            const messageElement = document.getElementById('message');
+            messageElement.textContent = '';
+            messageElement.className = 'message';
+        }
+
+        // Initialize game
+        newGame();
+    </script>
+</body>
+</html>
