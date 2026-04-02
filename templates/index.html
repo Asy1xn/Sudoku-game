@@ -161,7 +161,15 @@
             font-weight: bold;
             color: #667eea;
         }
-        
+
+        .status {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 1rem;
+            color: #333;
+            font-weight: 600;
+        }
+
         .message.error {
             color: #d32f2f;
         }
@@ -182,6 +190,7 @@
             <button onclick="checkSolution()">Проверить</button>
             <button onclick="showSolution()">Показать решение</button>
         </div>
+        <div class="status">Ошибок: <span id="error-count">0</span></div>
         <div class="message" id="message"></div>
     </div>
 
@@ -196,6 +205,7 @@
             board = data.board;
             originalBoard = JSON.parse(JSON.stringify(board));
             renderBoard();
+            updateErrorCount(data.error_count || 0);
             clearMessage();
         }
 
@@ -275,6 +285,7 @@
             const data = await response.json();
 
             board[row][col] = num;
+            updateErrorCount(data.error_count || 0);
             if (data.valid) {
                 event.target.style.backgroundColor = '#dfffd8';
                 showMessage('Ход принят.', 'success');
@@ -319,6 +330,11 @@
             const messageElement = document.getElementById('message');
             messageElement.textContent = '';
             messageElement.className = 'message';
+        }
+
+        function updateErrorCount(count) {
+            const errorCountElement = document.getElementById('error-count');
+            errorCountElement.textContent = count;
         }
 
         // Initialize game
